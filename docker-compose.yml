@@ -1,14 +1,39 @@
-version: "3.9"
 services:
+  ikev2-vpn:
+    container_name: ikev2
+    image: shervinkh/ikev2
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.ip_forward=1
+    ports:
+      - "4500:4500/udp"
+      - "500:500/udp"
+      - "80:80/tcp"  # Только для первого запуска (Let's Encrypt)
+    privileged: true
+    volumes:
+      - ./config:/config
+      - ./letsencrypt:/etc/letsencrypt
+    environment:
+      - DNS_SERVERS=1.1.1.1,1.0.0.1
+      - VPNHOST=${VPN_SERVER}
+      - EMAILADDR=example@mail.com
+      - VPNUSERNAME=${VPN_USER}
+      - VPNPASSWORD=${VPN_PASSWORD}
+      # - INCLUDE_SSIDS=HomeWiFi,OfficeWiFi
+
   telegram_bot:
+    container_name: mediabot
     build: .
-    container_name: telegram_ytdl_bot
+    depends_on:
+      - ikev2-vpn
+    network_mode: "service:ikev2-vpn"   # Используем сеть VPN-контейнера
     env_file:
       - .env
     environment:
-      - SERVER_URL=http://${DOMAIN_NAME}:${HTTP_PORT}  # ЗАМЕНИ на свой IP/домен
+      - SERVER_URL=http://${DOMAIN_NAME}:${HTTP_PORT}
+    # ports:
+    #   - "${HTTP_PORT}:${HTTP_PORT}"  # Пробрасываем порт для скачивания
     volumes:
       - ./downloads:/app/downloads
-    ports:
-      - "${HTTP_PORT}:${HTTP_PORT}"  # Пробрасываем порт для скачивания
-    restart: unless-stopped
+    restart: unless-stopped	
