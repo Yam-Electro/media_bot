@@ -29,6 +29,10 @@ def download_youtube_media(url, output_path='.', mode='audio'):
             'socket_timeout': 60,
             'retries': 10,
             'extractor_retries': 10,
+            'postprocessors': [{
+                'key': 'FFmpegVideoConvertor',
+                'preferedformat': 'mp4',
+            }],
         }
 
     try:
@@ -36,11 +40,14 @@ def download_youtube_media(url, output_path='.', mode='audio'):
             result = ydl.extract_info(url, download=True)
             filepath = ydl.prepare_filename(result)
 
-            # Для видео конечный файл будет mp4
-            if mode == "video":
-                base, _ = os.path.splitext(filepath)
-                filepath = f"{base}.mp4"
+            # Проверяем, существует ли файл с разными расширениями
+            base, _ = os.path.splitext(filepath)
+            for ext in ['.mp4', '.mkv', '.webm', '.mp3']:
+                candidate = f"{base}{ext}"
+                if os.path.exists(candidate):
+                    return candidate
 
+            # Если ничего не нашли, вернем как есть
             return filepath
 
     except yt_dlp.utils.DownloadError as e:
